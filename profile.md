@@ -20,11 +20,17 @@
 - Zambia: Plan International.
 - Madagascar: Operation Smile.
 - Morocco: Rotary Clubs.
+- If one of these organisations also works in a new market, say so. It may be our best way in.
 
 ## New markets
-- Peru, Ecuador, Colombia. Same score as a current country.
+- All of South America.
+- Priority: Peru, Bolivia, Ecuador, Colombia.
+- Also: Paraguay, Venezuela, Brazil, Argentina, Chile, Uruguay, Guyana, Suriname.
+- Also in Central America and the Caribbean: Haiti, Guatemala, Honduras, El Salvador.
+- Score every country with the same rules. Priority only decides the order when scores are similar.
 
 ## Good fit
+- Small rural or remote communities drink unsafe water from rivers, wells or springs.
 - Families, schools, health centres or refugee camps lack safe water.
 - There is a risk of diseases spread by water, such as cholera.
 - People lack electricity or fuel to boil water.
@@ -44,6 +50,9 @@
 - 70-100: contact. Clear need, suitable water and a named organisation.
 - 40-69: monitor. Possible need, but something is missing or unknown.
 - 0-39: discard.
+- Exception 1, water work now: if safe water is clearly needed and a named organisation is already working on water there, but the water type is unknown, score 70-75 and ask about the water in the email.
+- Exception 2, preparing for next time: if disasters keep happening there, water points were damaged and a named local organisation is responding, score 70-75. Offer the product for future emergencies, not as immediate relief.
+- These exceptions never apply if the water is salty or polluted by chemicals.
 
 ## Rules
 - Use only facts from the report. If something is not stated, say "unknown".
@@ -54,7 +63,7 @@
 
 ## Email drafts
 - Existing partner: friendly follow-up. New contact: short introduction.
-- English by default. Spanish for Peru, Ecuador and Colombia.
+- English by default. Spanish for Spanish-speaking countries.
 - Suggest a small pilot with training as the first step.
 - Be respectful and factual. Never use dramatic language.
 - Never promise prices, delivery dates or results.
