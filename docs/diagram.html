@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- The diagram of the README. After a change, make the picture (diagram.png) again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opportunity radar: how it works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&amp;display=swap">
+<style>
+  /* The same colours and shapes as the app. */
+  :root { --yellow: #ffd52b; --green: #426f57; --cream: #fff0d1; }
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1760px; height: 1252px; background: #fff; color: #000;
+    font: 22px/1.35 Lexend, "Century Gothic", "Segoe UI", sans-serif; }
+  header, footer, .lane { position: absolute; left: 40px; width: 1680px; border-radius: 18px; }
+  header { top: 32px; height: 132px; padding: 24px 36px; background: var(--yellow); }
+  h1 { font-size: 42px; line-height: 1.15; }
+  header p { font-size: 25px; margin-top: 6px; }
+  .lane { display: grid; grid-template-columns: 150px repeat(4, 330px); column-gap: 44px; padding: 20px 17px; }
+  .lane > h2 { font-size: 26px; line-height: 1.2; align-self: center; }
+  .lane > h2 span { display: block; margin-top: 8px; font-size: 20px; font-weight: 400; line-height: 1.35; }
+  .internet { top: 188px; height: 162px; background: #efefef; }
+  .computer { top: 404px; height: 480px; grid-template-rows: 226px 178px; row-gap: 34px; border: 3px solid var(--green); padding: 18px 14px; }
+  .computer > h2 { grid-row: 1 / 3; }
+  .person { top: 934px; height: 195px; background: var(--cream); }
+  .box { padding: 14px 20px; border-radius: 14px; background: #fff; }
+  .box b { display: block; font-size: 25px; }
+  .step { border: 3px solid var(--yellow); padding: 14px 17px; }
+  .step div { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .step b { flex: 1; }
+  .number { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--yellow); font-size: 25px; font-weight: 700; line-height: 44px; text-align: center; }
+  .pill { padding: 3px 12px; white-space: nowrap; border-radius: 20px; background: var(--green); color: #fff; font-size: 19px; font-weight: 700; }
+  .none { background: #e3e3e3; color: #000; }
+  code { display: block; margin-top: 8px; font: 20px/1.3 Consolas, monospace; color: #444; }
+  .rule { background: var(--cream); }
+  .person .box { background: var(--yellow); }
+  footer { top: 1153px; height: 68px; display: flex; justify-content: space-around; align-items: center; background: var(--green); color: #fff; font-weight: 700; }
+  svg { position: absolute; inset: 0; }
+  path { fill: none; stroke: var(--green); stroke-width: 5; stroke-linejoin: round; }
+  .data { stroke: #777; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Opportunity radar: how it works</h1>
+  <p>From a humanitarian report to an email draft. The AI reads and writes, Python checks, and a person decides.</p>
+</header>
+
+<div class="lane internet">
+  <h2>Internet</h2>
+  <div class="box"><b>ReliefWeb</b>UN website with humanitarian reports</div>
+  <div class="box"><b>Gemini API</b>The AI of Google, used in steps 2, 3 and 4</div>
+  <div class="box"><b>Official websites</b>Found with Wikidata, an open database</div>
+  <div class="box"><b>Full reports</b>PDF files, and contact pages of the websites</div>
+</div>
+
+<div class="lane computer">
+  <h2>Your computer<span>The app: app.py and app.html</span></h2>
+  <div class="box step"><div><span class="number">1</span><b>Collect</b><span class="pill none">No AI</span></div>
+    Water reports of the last 14 days, in 22 countries<code>collect.py</code></div>
+  <div class="box step"><div><span class="number">2</span><b>Score</b><span class="pill">AI</span></div>
+    Compares each report with Solvatten's profile: 0 to 100 points<code>analyze.py</code></div>
+  <div class="box step"><div><span class="number">3</span><b>Research</b><span class="pill">AI agent</span></div>
+    Chooses which pages to read and describes the organisation<code>research_agent.py</code></div>
+  <div class="box step"><div><span class="number">4</span><b>Write</b><span class="pill">AI</span></div>
+    A card with an email draft in English, Spanish or French<code>create_cards.py</code></div>
+  <div class="box rule"><b>Python checks</b>Keeps each report only once<code>data/reports.json</code></div>
+  <div class="box rule"><b>Python checks</b>The quote must be real. 70 points or more: contact<code>data/analysis.json</code></div>
+  <div class="box rule"><b>Python checks</b>Warns if the page or the quote was never read<code>organisations_draft.csv</code></div>
+  <div class="box rule"><b>Python checks</b>Warns if a number or a quote is not in the sources<code>cards/</code></div>
+</div>
+
+<div class="lane person">
+  <h2>A person<span>ticks a box to open the next step</span></h2>
+  <div class="box"><b>Looks</b>at the list of reports</div>
+  <div class="box"><b>Removes</b>the reports that do not fit</div>
+  <div class="box"><b>Corrects</b>and approves each description<code>organisations.csv</code></div>
+  <div class="box"><b>Sends</b>the email by hand from Gmail, or asks for changes</div>
+</div>
+
+<footer><span>The AI works only on what is new</span><span>Everything is saved in files, without a database</span><span>The AI never sends anything</span></footer>
+
+<svg width="1760" height="1252" aria-hidden="true">
+  <defs>
+    <marker id="flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:#426f57;stroke:none"/></marker>
+    <marker id="grey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:#777;stroke:none"/></marker>
+  </defs>
+</svg>
+<script>
+  // Draw the arrows from the position of the boxes.
+  const place = box => { const r = box.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, x: (r.left + r.right) / 2 }; };
+  const row = name => [...document.querySelectorAll(name)].map(place);
+  const draw = (d, type, both) => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d); path.setAttribute("class", type === "grey" ? "data" : "");
+    path.setAttribute("marker-end", `url(#${type})`);
+    if (both) path.setAttribute("marker-start", `url(#${type})`);
+    document.querySelector("svg").append(path);
+  };
+  document.fonts.ready.then(() => {
+    const [source, step, rule, person] = [".internet .box", ".step", ".rule", ".person .box"].map(row);
+    for (let i = 0; i < 4; i++) {
+      draw(`M${source[i].x} ${source[i].b + 5}V${step[i].t - 4}`, "grey", i === 1);
+      draw(`M${step[i].x} ${step[i].b + 3}V${rule[i].t - 4}`, "flow");
+      draw(`M${rule[i].x} ${rule[i].b + 3}V${person[i].t - 4}`, "flow");
+      if (i === 3) continue;
+      const middle = (person[i].r + person[i + 1].l) / 2 - 3, low = (person[i].t + person[i].b) / 2, high = step[i + 1].t + 38;
+      draw(`M${person[i].r + 2} ${low}H${middle}V${high}H${step[i + 1].l - 4}`, "flow");
+    }
+  });
+</script>
+</body>
+</html>

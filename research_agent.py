@@ -1,6 +1,7 @@
 """Research agent: finds and reads official websites to describe new organisations.
 
 It writes a draft. A person must check it before copying it to organisations.csv."""
+import argparse
 import csv
 import json
 import re
@@ -11,6 +12,8 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 from google import genai
+
+from errors import explain
 
 MODEL = "gemini-3.5-flash-lite"
 MAX_STEPS = 8      # the agent must finish in this number of steps
@@ -123,7 +126,7 @@ def ask_gemini(client, **request):
         except Exception as error:
             if wait is None or getattr(error, "status_code", None) in (400, 401, 403, 404):
                 raise  # waiting would not help
-            print(f"  Gemini is busy, waiting {wait} seconds: {str(error)[:70]}")
+            print(f"  Gemini: {explain(error)}. Waiting {wait} seconds.")
             time.sleep(wait)
 
 
@@ -131,14 +134,15 @@ def research(client, name, country, news=""):
     """Let the agent work on one organisation and return a draft row."""
     pages = {}  # what it has really read
     message, previous = GOAL.format(name=name, country=country, news=news), {}
-    for step in range(1, MAX_STEPS + 1):
+    print("  Read the news about this organisation.")
+    for step in range(MAX_STEPS):
         answer = ask_gemini(client, input=message, generation_config={"tool_choice": "any"},
                             **previous)
         previous = {"previous_interaction_id": answer.id}
         message = []
         for call in (s for s in answer.steps if s.type == "function_call"):
-            print(f"  Step {step}: {call.name} {str(call.arguments)[:90]}")
             if call.name == "save_organisation":
+                print("  Wrote the description.")
                 return check(call.arguments, pages, news)
             try:
                 if call.name == "read_page":
@@ -150,10 +154,22 @@ def research(client, name, country, news=""):
                     result = find_website(**call.arguments)
             except Exception as error:  # website down, wrong address...
                 result = {"error": str(error)[:200]}
-            print(f"          {str(result)[:110]}")
+                explain(error)
+            print(f"  {summarise(call, result)}")
             message.append({"type": "function_result", "name": call.name, "call_id": call.id,
                             "result": [{"type": "text", "text": json.dumps(result)}]})
+    print("  Did not find enough: search by hand.")
     return {"what_they_do": "NOT FOUND: search by hand"}
+
+
+def summarise(call, result):
+    """Say in one short sentence what the agent has done."""
+    failed = "error" in result
+    if call.name == "read_page":
+        page = re.sub(r"^https?://(www\.)?|/$", "", str(call.arguments.get("url", "")))[:70]
+        return f"Could not read {page}." if failed else f"Read {page}."
+    found = [site(website) for item in ([] if failed else result) for website in item["websites"]]
+    return f"Looked for the official website: {found[0] if found else 'not found'}."
 
 
 def check(row, pages, news=""):
@@ -175,6 +191,13 @@ def read_csv(path):
         return list(csv.DictReader(file))
 
 
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, COLUMNS, extrasaction="ignore", restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def find_news(contacts, name, country):
     """Join the text of all the news about this organisation in this country."""
     texts = {r["link"]: r["text"] for r in json.loads(REPORTS.read_text(encoding="utf-8"))}
@@ -183,27 +206,32 @@ def find_news(contacts, name, country):
 
 
 def main():
+    options = argparse.ArgumentParser()
+    options.add_argument("--again", nargs=2, metavar=("NAME", "COUNTRY"),
+                         help="research again an organisation that is already checked")
+    again = options.parse_args().again
+
     contacts = [r for r in json.loads(ANALYSIS.read_text(encoding="utf-8"))
                 if r["action"] == "contact"]
     draft = read_csv(DRAFT)
     checked = [o for o in read_csv(CHECKED) if o["checked_on"] != "TO CHECK"]
     known = {(o["name"], o["country"]) for o in checked + draft}
-    new = sorted({(r["organisation"], r["country"]) for r in contacts} - known)
-    print(f"{len(new)} new organisations to research")
+    wanted = {(r["organisation"], r["country"]) for r in contacts}
+    new = sorted(wanted & {tuple(again)} if again else wanted - known)
+    print(f"Organisations to research: {len(new)}." if new else "There is nothing new to research.")
     client = genai.Client(http_options={"retry_options": {"attempts": 1}})
     for name, country in new:
         print(f"\n{name} ({country})")
         try:
             row = research(client, name, country, find_news(contacts, name, country))
         except Exception as error:  # do not stop: the next run will try this one again
-            print(f"  SKIPPED, run the agent again later: {str(error)[:100]}")
+            print(f"  Skipped: {explain(error)}. Run this again later.")
             continue
-        draft.append({**row, "name": name, "country": country, "checked_on": "TO CHECK"})
-        with DRAFT.open("w", encoding="utf-8", newline="") as file:
-            writer = csv.DictWriter(file, COLUMNS, extrasaction="ignore", restval="")
-            writer.writeheader()
-            writer.writerows(draft)
-    print(f"\nDraft saved in {DRAFT}. Check it before using it.")
+        draft = [old for old in draft if (old["name"], old["country"]) != (name, country)]
+        draft.append({**row, "name": name, "country": country,
+                      "checked_on": "CHECK AGAIN" if again else "TO CHECK"})
+        write_csv(DRAFT, draft)
+        print("  Done: now a person must check it.")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,8 @@ from urllib.parse import quote
 import feedparser
 import requests
 
+from errors import explain
+
 DAYS = 14          # how far back we look
 MAX_CHARS = 4000   # how much text we keep from each report
 OUTPUT = Path("data/reports.json")
@@ -61,7 +63,7 @@ def main():
         try:
             found = collect_country(country, since)
         except requests.RequestException as error:
-            print(f"{country}: ERROR {error}")
+            print(f"{country}: could not be read ({explain(error)})")
             failed.append(country)
             continue
         print(f"{country}: {len(found)} reports")
@@ -78,7 +80,7 @@ def main():
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text(
         json.dumps(list(reports.values()), ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n{len(reports)} different reports saved in {OUTPUT}")
+    print(f"\nDone: {len(reports)} different reports.")
 
 
 if __name__ == "__main__":

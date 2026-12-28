@@ -65,7 +65,7 @@
 
 ## Email drafts
 - Existing partner: friendly follow-up. New contact: short introduction.
-- English by default. Spanish for Spanish-speaking countries.
+- English by default. Spanish or French if the organisation uses that language.
 - Suggest a small pilot with training as the first step.
 - Be respectful and factual. Never use dramatic language.
 - Never promise prices, delivery dates or results.

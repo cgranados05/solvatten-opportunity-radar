@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<!-- The page of the app. app.py opens it, runs the programs and sends the results here. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opportunity radar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&amp;display=swap">
+<style>
+  /* The same colours and shapes as the cards. */
+  :root { --yellow: #ffd52b; --green: #426f57; --cream: #fff0d1; --radius: 15px; }
+  body { margin: 0; background: #fff; color: #000; font: 16px/1.6 Lexend, "Century Gothic", "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+  header, footer { padding: 28px 32px; border-radius: var(--radius); }
+  header { background: var(--yellow); }
+  h1 { margin: 0; font-size: 36px; line-height: 1.2; }
+  h2 { margin: 0; font-size: 24px; line-height: 1.3; }
+  h3 { margin: 0; font-size: 18px; }
+  p { margin: 8px 0; }
+  a { color: inherit; overflow-wrap: anywhere; }
+  a:hover { color: var(--green); }
+  [hidden] { display: none !important; }
+  section { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0 20px; margin-top: 20px; padding: 24px;
+    border: 2px solid var(--yellow); border-radius: var(--radius); }
+  section.locked { border-color: #ddd; color: #666; }
+  section.done { border-color: var(--green); }
+  .number { width: 48px; height: 48px; border-radius: 50%; background: var(--yellow); color: #000; font-size: 22px; font-weight: 700;
+    line-height: 48px; text-align: center; }
+  .locked .number { background: #e8e8e8; color: #555; }
+  .done .number { background: var(--green); color: #fff; }
+  .notice { padding: 10px 14px; background: #fde4df; border-radius: 10px; font-weight: 700; color: #000; }
+  .small { font-size: 14px; color: #555; }
+  button, .button { display: inline-block; margin: 8px 12px 8px 0; padding: 12px 24px; font: inherit; font-weight: 700; color: #000; text-decoration: none;
+    background: var(--yellow); border: 0; border-radius: 30px; cursor: pointer; }
+  button:hover, .button:hover { color: #fff; background: var(--green); }
+  button:disabled { color: #555; background: #e8e8e8; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  pre { max-height: 300px; margin: 8px 0; padding: 14px 18px; overflow: auto; background: var(--cream); border-radius: 10px;
+    font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-weight: 700; }
+  .scroll { max-height: 380px; overflow: auto; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid #ddd; }
+  th { position: sticky; top: 0; background: var(--cream); }
+  .date, .button { white-space: nowrap; }
+  td .button, .second { margin: 0; padding: 8px 18px; }
+  .second { white-space: nowrap; background: #fff; border: 1px solid #000; font-size: 14px; }
+  .removed td:not(:last-child) { color: #666; background: #f3f3f3; text-decoration: line-through; }
+  .score { font-size: 20px; font-weight: 700; }
+  .box { margin: 14px 0; padding: 16px 20px; background: var(--cream); border-radius: var(--radius); }
+  .box label { display: block; margin-top: 10px; font-size: 14px; font-weight: 700; }
+  .box label::first-letter { text-transform: uppercase; }
+  textarea { box-sizing: border-box; display: block; width: 100%; margin-top: 4px; padding: 10px 14px; font: inherit; font-weight: 400;
+    background: #fff; border: 1px solid #000; border-radius: 10px; resize: vertical; field-sizing: content; }
+  ol { margin: 8px 0; padding-left: 24px; }
+  #new-key { box-sizing: border-box; width: 100%; padding: 10px 14px; font: inherit; border: 1px solid #000; border-radius: 10px; }
+  footer a:hover { color: var(--yellow); }
+  textarea.wrong { background: #fde4df; }
+  .check { display: flex; gap: 12px; margin-top: 16px; padding: 14px 18px; border: 2px solid var(--green); border-radius: 10px; font-weight: 700; }
+  .locked .check { border-color: #ddd; }
+  .check input { flex: none; width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--green); }
+  footer { margin-top: 32px; color: #fff; background: #000; font-size: 14px; }
+  footer b { color: var(--yellow); }
+  @media (max-width: 600px) { main { padding: 12px; } section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; } h1 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Opportunity radar</h1>
+    <p>Find organisations that may need safe water, in four steps. A person checks every step, and nothing is sent automatically.</p>
+  </header>
+  <p id="notice" class="notice" role="alert" hidden></p>
+  <form id="key" class="box" hidden>
+    <h2>Connect Gemini</h2>
+    <p>Steps 2, 3 and 4 use Gemini, the AI of Google. You need your own free key, only the first time:</p>
+    <ol>
+      <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in with a Google account.</li>
+      <li>Create an API key and copy it. You do not need to add a payment method.</li>
+      <li>Paste it here:</li>
+    </ol>
+    <input id="new-key" type="password" autocomplete="off" aria-label="Gemini key" required>
+    <button>Save the key</button>
+    <p class="small">It is saved only on this computer and sent only to Google. Google can read what is sent to its free version: do not use it with confidential information.</p>
+  </form>
+  <div id="steps"></div>
+  <p id="end" class="box" hidden><b>All steps are checked.</b> Open a card, tick its checks and press "Open in Gmail". You send the email yourself.</p>
+  <footer><b>Student prototype, not an official Solvatten document.</b><br>The app works only on this computer. To stop it, close its black window. <a id="change-key" href="#key" hidden>Change the Gemini key</a></footer>
+</main>
+<script>
+  const STEPS = [
+    { id: "collect", title: "Collect reports", button: "Collect reports",
+      text: "Reads the reports about water of the last 14 days on ReliefWeb, the United Nations humanitarian website. No AI.",
+      check: "I have looked at the list of reports." },
+    { id: "analyse", title: "Score them with AI", button: "Score the new reports", ai: true,
+      text: "Gemini compares every report with the profile of Solvatten and gives a score. Python checks that the quote is really in the report.",
+      check: "I have read the reasons and removed the reports that do not make sense." },
+    { id: "research", title: "Research the organisations", button: "Research new organisations", ai: true,
+      text: "An AI agent looks for the official website of every new organisation and describes it. You correct it and save it.",
+      check: "I have checked every organisation that I saved on its website." },
+    { id: "cards", title: "Create the cards", button: "Create the missing cards", ai: true,
+      text: "Every organisation that you saved gets a card with its data and an email draft. The best 5 without a card go first.",
+      check: "I have opened and read every card." },
+  ];
+  const parts = {};       // the elements of every step
+  let state = null;       // the last answer of app.py
+  let asked = "";         // the step that this page has started
+
+  // Create an element. The texts are never read as code.
+  function make(tag, properties = {}, ...children) {
+    const element = Object.assign(document.createElement(tag), properties);
+    element.append(...children);
+    return element;
+  }
+  const link = (url, text) => /^https?:/.test(url)
+    ? make("a", { href: url, target: "_blank", rel: "noopener", textContent: text }) : make("span", { textContent: text });
+  const table = (titles, rows) => make("div", { className: "scroll" }, make("table", {},
+    make("thead", {}, make("tr", {}, ...titles.map(title => make("th", { textContent: title })))),
+    make("tbody", {}, ...rows.map(cells => make("tr", {}, ...cells.map(cell => make("td", {}, cell)))))));
+
+  function notice(text) {
+    document.getElementById("notice").textContent = text;
+    document.getElementById("notice").hidden = !text;
+  }
+
+  // --- Talk with app.py ---
+  async function send(address, data) {
+    try {
+      const answer = await fetch(address, data && { method: "POST", body: JSON.stringify(data) });
+      const result = await answer.json();
+      notice(result.error || "");
+      return result.error ? null : result;
+    } catch {
+      notice("The app is closed. Open it again with a double click on start_app.bat.");
+      return null;
+    }
+  }
+  async function refresh() {
+    const answer = await send("/state");
+    if (!answer) return;
+    const results = answer.results || (state && state.results);   // while a program works, keep the old ones
+    const finished = state && state.job.running && !answer.job.running;
+    const first = !state || !state.results;
+    state = { ...answer, results, last_run: answer.last_run || (state && state.last_run) || {} };
+    if (results && (first || finished)) showResults();
+    update();
+    if (answer.job.running) setTimeout(refresh, 1000);
+  }
+  async function run(step, address = "/run", data = { step }) {
+    if (!await send(address, data)) return;
+    asked = step;
+    uncheck(step);
+    refresh();
+  }
+  // A new result needs a new check, and so do the next steps.
+  function uncheck(step) {
+    STEPS.slice(STEPS.findIndex(s => s.id === step)).forEach(s => parts[s.id].check.checked = false);
+  }
+
+  // --- Show the results of every step ---
+  const show = {
+    collect: reports => [
+      make("p", { textContent: `${reports.length} reports.` }),
+      table(["Date", "Country", "Report", "Source"], reports.map(r => [make("span", { className: "date", textContent: r.date }), r.found_in.join(", "), link(r.link, r.title), r.source]))],
+
+    analyse: reports => {
+      const cells = r => [make("span", { className: "score", textContent: r.score }), r.organisation, r.country, r.reason, link(r.link, r.title)];
+      const titles = ["Score", "Organisation", "Country", "Why", "Report"];
+      const chosen = r => ["contact", "removed"].includes(r.action);
+      const contact = reports.filter(chosen), rest = reports.filter(r => !chosen(r));
+      const count = make("p"), buttons = contact.map(() => make("button", { type: "button", className: "second" }));
+      const list = table([...titles, ""], contact.map((r, i) => [...cells(r), buttons[i]]));
+      const paint = () => {
+        const removed = contact.filter(r => r.action === "removed").length;
+        count.textContent = `${contact.length - removed} reports with an organisation to contact, ${removed} removed by you. `
+          + "Remove a report if you do not agree with the reason. An organisation is skipped when all its reports are removed.";
+        contact.forEach((r, i) => {
+          const out = r.action === "removed";
+          buttons[i].closest("tr").classList.toggle("removed", out);
+          buttons[i].textContent = out ? "Put back" : "Remove";
+          buttons[i].ariaLabel = `${buttons[i].textContent}: ${r.organisation}, ${r.country}, ${r.title}`;
+        });
+      };
+      contact.forEach((r, i) => buttons[i].addEventListener("click", async () => {
+        const remove = r.action === "contact";
+        if (!await send("/review", { link: r.link, remove })) return;
+        r.action = remove ? "removed" : "contact";
+        paint();
+        uncheck("analyse");
+        const answer = await send("/state");   // the organisations to check in step 3 can change
+        if (answer && answer.results && answer.results.research.length !== state.results.research.length) {
+          state.results.research = answer.results.research;
+          showResults("research");
+        }
+        update();
+      }));
+      paint();
+      return [count, list,
+        make("details", {}, make("summary", { textContent: `See the other ${rest.length} reports` }), table(titles, rest.map(cells)))];
+    },
+
+    research: drafts => [
+      ...(drafts.length ? [make("p", { textContent: `${drafts.length} to check now. If you do not agree with a new one, do not save it: it will not get a card.` })] : []),
+      ...drafts.map(organisation),
+      make("p", { textContent: `${state.results.checked.length} organisations are already checked by a person. `
+        + 'Press "Research again" to update one and see how the agent works.' }),
+      table(["Organisation", "What they do", "Website", "Checked on", ""], state.results.checked.map(r =>
+        [make("b", { textContent: `${r.name}, ${r.country}` }), r.what_they_do, link(r.website, r.website), r.checked_on, again(r)]))],
+
+    cards: cards => [
+      make("p", { textContent: `${cards.length} cards.` }),
+      ...(cards.length ? [table(["Organisation", "Email", "To", "Warnings", ""], cards.map(c => [
+        make("b", { textContent: c.title }), `${c.subject} (${c.language})`, c.to || "Copy it from their contact page", c.warnings,
+        make("a", { className: "button", href: "/cards/" + c.file, target: "_blank", textContent: "Open card" })]))] : [])],
+  };
+
+  // The agent can only research organisations that have a report to contact them.
+  function again(row) {
+    const wanted = state.results.analyse.some(r => r.action === "contact" && r.organisation === row.name && r.country === row.country);
+    const button = make("button", { type: "button", className: "second again", textContent: "Research again", hidden: !wanted });
+    button.addEventListener("click", () => run("research", "/again", { name: row.name, country: row.country }));
+    return button;
+  }
+  // The draft of the agent: a person can correct every box before saving it.
+  function organisation(row) {
+    const fields = ["type", "what_they_do", "where_they_work", "website", "proof"].map(name => {
+      const box = make("textarea", { name, value: row[name], rows: 1, className: /^NOT /.test(row[name]) ? "wrong" : "" });
+      return [box, make("label", {}, name.replaceAll("_", " "), box)];
+    });
+    const save = make("button", { type: "button", textContent: "I checked it: save" });
+    const keep = make("button", { type: "button", className: "second", textContent: "Keep the old description",
+      hidden: row.checked_on !== "CHECK AGAIN" });
+    const decide = async (address, data) => {
+      if (!await send(address, { name: row.name, country: row.country, ...data })) return;
+      const same = r => r.name === row.name && r.country === row.country;
+      state.results.research = state.results.research.filter(r => !same(r));
+      if (data) state.results.checked = [...state.results.checked.filter(r => !same(r)), { name: row.name, country: row.country, ...data, checked_on: "today" }];
+      showResults("research");
+    };
+    save.addEventListener("click", () => decide("/approve", Object.fromEntries(fields.map(([box]) => [box.name, box.value]))));
+    keep.addEventListener("click", () => decide("/keep"));
+    const element = make("div", { className: "box" }, make("h3", { textContent: `${row.name}, ${row.country}` }),
+      make("p", {}, "Open their website and compare: ", link(row.website, row.website)),
+      ...fields.map(([, label]) => label), save, keep);
+    return element;
+  }
+  function showResults(only) {
+    for (const { id } of STEPS) {
+      if (only && id !== only) continue;
+      parts[id].results.replaceChildren(...(state.last_run[id] !== undefined ? show[id](state.results[id]) : []));
+    }
+  }
+
+  // --- What can be used now: every step waits for the check of the step before ---
+  function update() {
+    const { job, last_run } = state;
+    let open = true;
+    for (const { id, ai } of STEPS) {
+      const part = parts[id], working = job.running && job.step === id;
+      part.section.className = !open ? "locked" : part.check.checked ? "done" : "";
+      part.button.disabled = !open || job.running || (ai && !state.has_key);
+      part.button.textContent = working ? "Working..." : part.name;
+      part.check.disabled = !open || job.running || last_run[id] === undefined;
+      part.when.textContent = last_run[id] ? `Last result: ${last_run[id]}` : "Not run yet";
+      part.results.hidden = !open || working;
+      part.log.hidden = !(job.step === id && job.log);
+      if (job.step === id && part.text.textContent !== job.log) {
+        part.text.textContent = job.log;
+        part.text.scrollTop = part.text.scrollHeight;
+      }
+      if (working) part.log.open = true;
+      else if (asked === id) { part.log.open = !job.ok || id === "research"; asked = ""; }
+      const unfinished = /Gemini is not answering|Skipped/.test(job.log);
+      part.problem.hidden = working || job.step !== id || (job.ok && !unfinished);
+      part.problem.textContent = job.ok ? "Gemini was busy and something is missing. Wait a little and press the button again: finished work is saved."
+        : "This step stopped with an error. Read the last line of the program.";
+      open = open && part.check.checked;
+    }
+    document.getElementById("end").hidden = !open;
+    if (!state.has_key) document.getElementById("key").hidden = false;
+    document.getElementById("change-key").hidden = !state.can_change_key;
+  }
+
+  for (const [index, step] of STEPS.entries()) {
+    const part = parts[step.id] = {
+      name: step.button,
+      button: make("button", { type: "button" }), when: make("span", { className: "small" }),
+      problem: make("p", { className: "notice", hidden: true }), text: make("pre"), results: make("div"),
+      check: make("input", { type: "checkbox", autocomplete: "off" }),
+    };
+    part.log = make("details", { hidden: true }, make("summary", { textContent: "What it is doing" }), part.text);
+    part.section = make("section", {}, make("div", { className: "number", textContent: index + 1 }), make("div", {},
+      make("h2", { textContent: step.title }), make("p", { textContent: step.text }), part.button, part.when,
+      part.problem, part.log, part.results, make("label", { className: "check" }, part.check, step.check)));
+    part.button.addEventListener("click", () => run(step.id));
+    part.check.addEventListener("change", () => {
+      if (!part.check.checked) uncheck(step.id);
+      update();
+    });
+    document.getElementById("steps").append(part.section);
+  }
+  document.getElementById("change-key").addEventListener("click", () => document.getElementById("key").hidden = false);
+  document.getElementById("key").addEventListener("submit", async event => {
+    event.preventDefault();
+    const box = document.getElementById("new-key");
+    if (!await send("/key", { key: box.value })) return scrollTo(0, 0);
+    box.value = "";
+    document.getElementById("key").hidden = true;
+    refresh();
+  });
+  // A card can change while this page is open: read it again when the person comes back.
+  addEventListener("focus", async () => {
+    if (!state || state.job.running) return;
+    const answer = await send("/state");
+    if (answer && answer.results) {
+      state.results.cards = answer.results.cards;
+      showResults("cards");
+      update();
+    }
+  });
+  refresh();
+</script>
+</body>
+</html>

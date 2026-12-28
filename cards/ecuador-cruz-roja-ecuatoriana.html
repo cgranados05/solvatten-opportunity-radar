@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<!-- The design of a card. create_cards.py replaces every $word with the real text. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cruz Roja Ecuatoriana - Ecuador</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&amp;display=swap">
+<style>
+  /* Colours and shapes of solvatten.org. Its font, Brown, needs a licence: Lexend is a free one that looks similar. */
+  :root { --yellow: #ffd52b; --green: #426f57; --cream: #fff0d1; --radius: 15px; }
+  body { margin: 0; background: #fff; color: #000; font: 16px/1.6 Lexend, "Century Gothic", "Segoe UI", sans-serif;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  main { max-width: 800px; margin: 0 auto; padding: 32px 24px; }
+  header, footer { padding: 28px 32px; border-radius: var(--radius); }
+  header { background: var(--yellow); }
+  h1 { margin: 4px 0 0; font-size: 36px; line-height: 1.2; }
+  h2 { margin: 40px 0 8px; font-size: 24px; line-height: 1.3; }
+  p { margin: 8px 0; }
+  a { color: inherit; overflow-wrap: anywhere; }
+  a:hover { color: var(--green); }
+  .event { margin: 4px 0 0; font-size: 18px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 24px; font-size: 14px; }
+  .facts b { display: block; font-size: 24px; line-height: 1.3; }
+  .draft { margin: 16px 0 0; padding: 12px 32px; color: #fff; background: var(--green); border-radius: var(--radius); }
+  blockquote { margin: 16px 0; padding: 16px 24px; background: var(--cream); border-radius: var(--radius); }
+  dl { display: grid; grid-template-columns: 170px 1fr; gap: 10px 16px; margin: 0; }
+  dt { font-weight: 700; }
+  dd { margin: 0; }
+  ul { margin: 0; padding: 12px 24px; list-style: none; border: 2px solid var(--yellow); border-radius: var(--radius); }
+  li { margin: 10px 0; }
+  label { display: flex; gap: 12px; }
+  input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--green); }
+  [hidden] { display: none !important; }
+  .warning { padding: 10px 14px; background: #fde4df; border-radius: 10px; font-weight: 700; }
+  .window { border: 1px solid #000; border-radius: var(--radius); overflow: hidden; }
+  .window > div { display: flex; align-items: baseline; gap: 12px; padding: 0 20px; border-bottom: 1px solid #ddd; }
+  .window > .bar { padding: 10px 20px; color: #fff; background: #000; font-weight: 700; }
+  .window > div label { flex: none; width: 60px; color: #555; }
+  input:not([type=checkbox]), textarea { box-sizing: border-box; width: 100%; padding: 12px 0; font: inherit;
+    color: inherit; background: none; border: 0; }
+  #subject { font-weight: 700; }
+  #email { display: block; min-height: 260px; padding: 16px 20px; resize: vertical; field-sizing: content; }
+  .fix { margin-top: 16px; padding: 16px 24px; background: var(--cream); border-radius: var(--radius); }
+  .fix textarea { min-height: 70px; margin-top: 8px; padding: 10px 14px; background: #fff; border: 1px solid #000; border-radius: 10px; }
+  .fix code { display: block; margin-top: 12px; padding: 10px 14px; background: #fff; border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+  button { margin-top: 12px; padding: 12px 24px; font: inherit; font-weight: 700; color: #000;
+    background: var(--yellow); border: 0; border-radius: 30px; cursor: pointer; }
+  button:hover { color: #fff; background: var(--green); }
+  button:disabled { color: #555; background: #e8e8e8; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  footer { margin-top: 48px; color: #fff; background: #000; font-size: 14px; }
+  footer b { color: var(--yellow); }
+  @media (max-width: 600px) { main { padding: 12px; } header, footer { padding: 20px; } .draft { padding: 12px 20px; }
+    h1 { font-size: 28px; } dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 12px; } }
+  @media print { main { max-width: none; padding: 0; } button, .hint, .fix { display: none; } main { font-size: 14px; } #email { min-height: 0; line-height: 1.5; } #email-title { break-before: page; }
+    blockquote, li, footer { break-inside: avoid; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <b>Opportunity radar</b>
+    <h1>Cruz Roja Ecuatoriana, Ecuador</h1>
+    <p class="event">Floods caused by heavy rains</p>
+    <div class="facts">
+      <div>Score <b>70 of 100</b></div>
+      <div>Report date <b>2026-12-23</b></div>
+      <div>Card created <b>2026-12-28</b></div>
+    </div>
+  </header>
+  <p class="draft"><b>Draft.</b> Nothing has been sent. A person must check this card first.</p>
+
+  <h2>Why contact them now</h2>
+  <p>The Red Cross is responding to severe floods affecting hundreds of thousands of people in Ecuador. We want to offer our portable solar water purification containers to support their emergency WASH response.</p>
+  <blockquote>"Continúan las operaciones de búsqueda, asistencia humanitaria y atención a la población."</blockquote>
+
+  <h2>The water</h2>
+  <p>People are affected by urban and rural floods and overflowing water bodies, making local water sources unsafe.</p>
+  <blockquote>"Las precipitaciones registradas desde el 17 de diciembre de 2026 ocasionaron inundaciones urbanas y rurales, desbordamientos de cuerpos hídricos, restricciones de movilidad y afectaciones en viviendas y sistemas de drenaje."</blockquote>
+
+  <h2>Who they are</h2>
+  <dl>
+    <dt>Type</dt><dd>National Red Cross Society</dd>
+    <dt>What they do</dt><dd>Cruz Roja Ecuatoriana responds to emergencies and disasters such as floods caused by heavy rains and overflowing water bodies in Ecuador.</dd>
+    <dt>Where they work</dt><dd>Ecuador</dd>
+    <dt>Website</dt><dd><a href="http://www.cruzroja.org.ec/" target="_blank" rel="noopener">http://www.cruzroja.org.ec/</a></dd>
+    <dt>Relationship</dt><dd>New contact in Ecuador.</dd>
+    <dt>Who to ask for</dt><dd>Coordinador de Programas Operativos (idea of the AI)</dd>
+    <dt>Contact page</dt><dd><a href="http://www.cruzroja.org.ec/" target="_blank" rel="noopener">http://www.cruzroja.org.ec/</a></dd>
+    <dt>Checked on</dt><dd>2026-12-28, by a person</dd>
+  </dl>
+
+  <h2>Ideas suggested by the AI</h2>
+  <dl>
+    <dt>They could bring</dt><dd>They could bring local emergency response experience and access to affected communities for a pilot.</dd>
+    <dt>We could offer</dt><dd>Solvatten could offer portable solar containers that purify and heat water without needing chemicals or electricity.</dd>
+    <dt>Possible funder</dt><dd>not stated</dd>
+  </dl>
+
+  <h2>Check before sending</h2>
+  <ul id="checks">
+    <li><label class=""><input type="checkbox" autocomplete="off" value="facts"> <span>The facts in the email are in the report.</span></label></li>
+    <li><label class=""><input type="checkbox" autocomplete="off" value="water"> <span>The water is not salty, polluted by chemicals or very muddy. If we do not know, ask.</span></label></li>
+    <li><label class=""><input type="checkbox" autocomplete="off" value="language"> <span>The language of the email is right for this contact.</span></label></li>
+    <li><label class=""><input type="checkbox" autocomplete="off" value="talking"> <span>Nobody at Solvatten is already talking to them.</span></label></li>
+    <li><label class=""><input type="checkbox" autocomplete="off" value="address"> <span>The address in &quot;To&quot; is the right one for this email.</span></label></li>
+  </ul>
+
+  <div class="fix">
+    <b>Is something wrong?</b> Tick what is right, leave the rest empty and write what is wrong.
+    To change the language, name it: "in English", "in Spanish" or "in French".
+    <textarea id="comment" autocomplete="off" aria-label="What is wrong?" placeholder="Example: remove the word successfully, it is not in the report."></textarea>
+    <button id="fix" type="button">Ask the AI to fix it</button>
+    <div id="command" hidden>
+      <p><b>Copied.</b> Paste it in the terminal. The AI corrects this card: then press F5 here and check it again.</p>
+      <code></code>
+    </div>
+    <p id="person" hidden>The AI cannot help with this: only a person can check it. If something else is wrong, write it above.</p>
+    <p id="answer" role="status" hidden></p>
+    <p>Previous corrections: none yet</p>
+  </div>
+
+  <h2 id="email-title">Email draft</h2>
+  <p class="hint">The AI wrote the subject, the first paragraph and the question about the water. The rest is a fixed text. You can edit everything here, but changes are not saved.</p>
+  <div class="window">
+    <div class="bar">New message</div>
+    <div><label for="to">To</label><input type="email" id="to" autocomplete="off" value="" placeholder="Copy it from their contact page"></div>
+    <div><label for="subject">Subject</label><input type="text" id="subject" autocomplete="off" lang="es" spellcheck="true" value="Agua segura en emergencias con Solvatten"></div>
+    <textarea id="email" autocomplete="off" aria-label="Email text" lang="es" spellcheck="true">Estimado equipo de Cruz Roja Ecuatoriana:
+
+Cruz Roja Ecuatoriana está respondiendo a las graves inundaciones y desbordamientos de cuerpos hídricos registrados desde diciembre en el país. Seguimos de cerca su labor humanitaria para asistir a las familias afectadas en las zonas de emergencia.
+
+Solvatten es una empresa sueca que ayuda a familias que viven sin agua segura, electricidad o combustible. Nuestro producto se usa en más de 40 países y ha llegado a más de 800.000 personas. Trabajamos con ONG y organizaciones humanitarias, por ejemplo ACNUR en Uganda, la Cruz Roja en Mozambique y Plan International en Kenia y Zambia.
+
+El producto es un recipiente portátil de 10 litros que purifica y calienta el agua solo con el sol. Con buen sol tarda entre 2 y 6 horas, y cada unidad puede tratar hasta unos 40 litros al día. No necesita electricidad, combustible ni productos químicos, y dura unos 7 años. Se ha probado para alcanzar una calidad del agua acorde con las guías de la OMS para el agua potable. No elimina la sal, los metales pesados ni otros productos químicos, y el agua muy turbia debe filtrarse antes.
+
+Normalmente empezamos con un pequeño proyecto piloto, con capacitación para los equipos locales y seguimiento, y después evaluamos juntos los resultados.
+
+¿Qué fuentes de agua están utilizando las comunidades afectadas en las zonas inundadas actualmente? ¿Tendrían disponibilidad para una breve llamada esta semana y conversar sobre una colaboración?
+
+Si esta no es la dirección adecuada, ¿podrían reenviar este correo a su equipo de agua y saneamiento?
+
+Atentamente,
+[Name], Solvatten
+https://solvatten.org/en/</textarea>
+  </div>
+  <p class="hint">Their website does not show an address to programs. Open this page and copy it: <a href="http://www.cruzroja.org.ec/" target="_blank" rel="noopener">http://www.cruzroja.org.ec/</a></p>
+  <button id="gmail" type="button" disabled>Open in Gmail</button>
+  <button id="copy" type="button" disabled>Copy email</button>
+  <p class="hint" id="state"></p>
+
+  <h2>Sources</h2>
+  <p>Report: <a href="https://reliefweb.int/report/ecuador/ecu-inundacion-pluvial-riada-09-2026-inundaciones-por-el-enos-5-2026-12-22" target="_blank" rel="noopener">Ecuador: ECU: Inundación pluvial / riada - 09-2026 - Inundaciones por el ENOS #5 (2026-12-22)</a> (full PDF, 5 pages)</p>
+  <p>Organisation: <a href="http://www.cruzroja.org.ec/" target="_blank" rel="noopener">http://www.cruzroja.org.ec/</a></p>
+
+  <footer><b>Student prototype, not an official Solvatten document.</b><br>Draft written by gemini-3.5-flash-lite and checked with fixed rules in Python.</footer>
+</main>
+<script type="application/json" id="saved">{"file": "ecuador-cruz-roja-ecuatoriana", "link": "https://reliefweb.int/report/ecuador/ecu-inundacion-pluvial-riada-09-2026-inundaciones-por-el-enos-5-2026-12-22", "reviews": [], "language": "Spanish", "contact": {"email": "", "page": "http://www.cruzroja.org.ec/"}, "draft": {"event": "Floods caused by heavy rains", "why_now": "The Red Cross is responding to severe floods affecting hundreds of thousands of people in Ecuador. We want to offer our portable solar water purification containers to support their emergency WASH response.", "water_source": "People are affected by urban and rural floods and overflowing water bodies, making local water sources unsafe.", "water_quote": "Las precipitaciones registradas desde el 17 de diciembre de 2026 ocasionaron inundaciones urbanas y rurales, desbordamientos de cuerpos hídricos, restricciones de movilidad y afectaciones en viviendas y sistemas de drenaje.", "funder": "not stated", "they_could_bring": "They could bring local emergency response experience and access to affected communities for a pilot.", "we_could_offer": "Solvatten could offer portable solar containers that purify and heat water without needing chemicals or electricity.", "contact_role": "Coordinador de Programas Operativos", "email_subject": "Agua segura en emergencias con Solvatten", "email_opening": "Cruz Roja Ecuatoriana está respondiendo a las graves inundaciones y desbordamientos de cuerpos hídricos registrados desde diciembre en el país. Seguimos de cerca su labor humanitaria para asistir a las familias afectadas en las zonas de emergencia.", "email_question": "¿Qué fuentes de agua están utilizando las comunidades afectadas en las zonas inundadas actualmente? ¿Tendrían disponibilidad para una breve llamada esta semana y conversar sobre una colaboración?"}, "problems": []}</script>
+<script>
+  const get = id => document.getElementById(id);
+  const boxes = [...document.querySelectorAll("#checks input")];
+  const fixable = ["warnings", "facts", "water", "language"];   // the boxes that the AI can correct
+  const email = get("email");
+
+  // The email buttons work only when a person has ticked every check and there is an address.
+  function update() {
+    const checked = boxes.every(box => box.checked);
+    const address = get("to").value.includes("@");
+    get("gmail").disabled = !(checked && address);
+    get("copy").disabled = !checked;
+    get("state").textContent = !checked ? "Tick all the checks to use the email."
+      : !address ? "Write the address in To to open it in Gmail."
+      : "Gmail opens the email ready to send. Replace [Name] with your name. Nothing is sent until you press Send there.";
+  }
+  function copy(text) {
+    const box = document.createElement("textarea");
+    box.value = text;
+    document.body.append(box);
+    box.select();
+    document.execCommand("copy");
+    box.remove();
+  }
+  function fit() {  // show the whole email, for browsers without "field-sizing"
+    if (CSS.supports("field-sizing", "content")) return;
+    email.style.height = "auto";
+    email.style.height = email.scrollHeight + 4 + "px";
+  }
+
+  get("gmail").addEventListener("click", () => {
+    const part = id => encodeURIComponent(get(id).value);
+    window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + part("to")
+      + "&su=" + part("subject") + "&body=" + part("email"), "_blank", "noopener");
+  });
+  get("copy").addEventListener("click", () => {
+    copy(email.value);
+    get("state").textContent = "Email copied.";
+  });
+  // In the app, the card asks for the correction, waits and loads the new version.
+  async function fixInApp(checks, comment) {
+    const say = text => { get("answer").textContent = text; get("answer").hidden = false; };
+    get("fix").disabled = true;
+    try {
+      const data = { card: "ecuador-cruz-roja-ecuatoriana", checks, comment };
+      const answer = await (await fetch("/fix", { method: "POST", body: JSON.stringify(data) })).json();
+      if (answer.error) throw answer.error;
+      say("The AI is correcting this card. It can take one minute...");
+      let job;
+      do {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        job = (await (await fetch("/state")).json()).job;
+      } while (job.running);
+      if (job.log.includes("Changed:")) return location.reload();
+      throw job.log.trim().split("\n").at(-1);
+    } catch (problem) {
+      say(typeof problem === "string" ? problem : "The app is closed. Open it again with start_app.bat.");
+      get("fix").disabled = false;
+    }
+  }
+  get("fix").addEventListener("click", () => {
+    const text = get("comment").value.trim();
+    // Quotes and line breaks would break the command, so we change them.
+    const comment = text.replace(/["“”„‘’‚‛']/g, "''").replace(/[\s\\]+/g, " ");
+    const wrong = [...new Set(boxes.filter(box => !box.checked && fixable.includes(box.value)).map(box => box.value))];
+    const useful = wrong.length > 0 || comment !== "";
+    const inApp = location.protocol === "http:";
+    get("command").hidden = !useful || inApp;
+    get("person").hidden = useful;
+    if (!useful) return;
+    if (inApp) return fixInApp(wrong, text);
+    const command = "py create_cards.py --fix ecuador-cruz-roja-ecuatoriana --checks='" + wrong.join(" ") + "' --comment='" + comment + "'";
+    get("command").querySelector("code").textContent = command;
+    copy(command);
+  });
+  boxes.forEach(box => box.addEventListener("change", update));
+  get("to").addEventListener("input", update);
+  email.addEventListener("input", fit);
+  update();
+  fit();
+</script>
+</body>
+</html>
