@@ -41,6 +41,7 @@
 - Salt, chemical or mining pollution.
 - Large city pipes or treatment plants.
 - The report only mentions water briefly.
+- General funding appeals or regional summaries without a water problem in a specific place.
 
 ## Special cases
 - Drought: good fit only if some water is left but it is unsafe.
@@ -50,7 +51,8 @@
 - 70-100: contact. Clear need, suitable water and a named organisation.
 - 40-69: monitor. Possible need, but something is missing or unknown.
 - 0-39: discard.
-- Exception 1, water work now: if safe water is clearly needed and a named organisation is already working on water there, but the water type is unknown, score 70-75 and ask about the water in the email.
+- Exception 1, water work now: the report describes a real water problem in a specific place (for example damaged wells, no safe water or cholera) and says that a named organisation is delivering water or water supplies there, but the water type is unknown. Score 70-75 and ask about the water in the email.
+- Only mentioning "water" or "WASH" in a plan, a budget or a funding appeal is not enough for an exception: score 40-60.
 - Exception 2, preparing for next time: if disasters keep happening there, water points were damaged and a named local organisation is responding, score 70-75. Offer the product for future emergencies, not as immediate relief.
 - These exceptions never apply if the water is salty or polluted by chemicals.
 
