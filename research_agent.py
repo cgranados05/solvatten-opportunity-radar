@@ -1,8 +1,7 @@
 """Research agent: finds and reads official websites to describe new organisations.
 
-It writes a draft. A person must check it before copying it to organisations.csv."""
+It writes a draft. If Python finds something wrong, the draft waits for a person."""
 import argparse
-import csv
 import json
 import re
 import time
@@ -14,6 +13,7 @@ import requests
 from google import genai
 
 from errors import explain
+from files import lock, read_csv, read_json, write_csv
 
 MODEL = "gemini-3.5-flash-lite"
 MAX_STEPS = 8      # the agent must finish in this number of steps
@@ -184,54 +184,82 @@ def check(row, pages, news=""):
     return row
 
 
-def read_csv(path):
-    if not path.exists():
-        return []
-    with path.open(encoding="utf-8-sig", newline="") as file:
-        return list(csv.DictReader(file))
+def ready(row):
+    """Python found nothing wrong in this description, or a person has corrected it."""
+    return row["website"].startswith("http") and not any(
+        text.startswith("NOT ") for text in row.values())
 
 
-def write_csv(path, rows):
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, COLUMNS, extrasaction="ignore", restval="")
-        writer.writeheader()
-        writer.writerows(rows)
+def name_of(row):
+    return row["name"], row["country"]
 
 
-def find_news(contacts, name, country):
+def read_contacts():
+    """The reports with an organisation to contact, that a person has not removed. Best scores first."""
+    return [report for report in read_json(ANALYSIS) if report["action"] == "contact"]
+
+
+def read_wanted():
+    """The organisations of those reports, without repeating them."""
+    return list(dict.fromkeys((r["organisation"], r["country"]) for r in read_contacts()))
+
+
+def read_checked():
+    """The descriptions that a person has checked."""
+    return {name_of(row): row for row in read_csv(CHECKED) if row["checked_on"] != "TO CHECK"}
+
+
+def read_described():
+    """All the descriptions: the ones checked by a person go before the drafts of the agent."""
+    return {**{name_of(row): row for row in read_csv(DRAFT)}, **read_checked()}
+
+
+def find_news(organisation):
     """Join the text of all the news about this organisation in this country."""
-    texts = {r["link"]: r["text"] for r in json.loads(REPORTS.read_text(encoding="utf-8"))}
-    return "\n\n".join(r["title"] + "\n" + texts.get(r["link"], r["evidence"]) for r in contacts
-                       if (r["organisation"], r["country"]) == (name, country))
+    texts = {report["link"]: report["text"] for report in read_json(REPORTS)}
+    return "\n\n".join(r["title"] + "\n" + texts.get(r["link"], r["evidence"])
+                       for r in read_contacts() if (r["organisation"], r["country"]) == organisation)
+
+
+def pending():
+    """The organisations to contact that have no description."""
+    described = read_described()
+    return [organisation for organisation in read_wanted() if organisation not in described]
+
+
+def describe(organisation):
+    """Research one organisation and save the draft. Return False if it could not finish."""
+    news = find_news(organisation)
+    if not news:
+        return True   # a person has removed its reports
+    name, country = organisation
+    print(f"\n{name} ({country})")
+    client = genai.Client(http_options={"retry_options": {"attempts": 1}})
+    try:
+        row = research(client, name, country, news)
+    except Exception as error:
+        print(f"  Not finished: {explain(error)}. Run this again later.")
+        return False
+    # A description that a person has checked stays until the person accepts the new one.
+    row.update(name=name, country=country,
+               checked_on="CHECK AGAIN" if organisation in read_checked() else "TO CHECK")
+    row = {column: row.get(column, "") for column in COLUMNS}
+    with lock:
+        drafts = [old for old in read_csv(DRAFT) if name_of(old) != organisation]
+        write_csv(DRAFT, COLUMNS, [*drafts, row])
+    print("  Done." if ready(row) else "  Python found something wrong: a person must check it.")
+    return True
 
 
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("--again", nargs=2, metavar=("NAME", "COUNTRY"),
-                         help="research again an organisation that is already checked")
+                         help="research again an organisation that already has a description")
     again = options.parse_args().again
-
-    contacts = [r for r in json.loads(ANALYSIS.read_text(encoding="utf-8"))
-                if r["action"] == "contact"]
-    draft = read_csv(DRAFT)
-    checked = [o for o in read_csv(CHECKED) if o["checked_on"] != "TO CHECK"]
-    known = {(o["name"], o["country"]) for o in checked + draft}
-    wanted = {(r["organisation"], r["country"]) for r in contacts}
-    new = sorted(wanted & {tuple(again)} if again else wanted - known)
-    print(f"Organisations to research: {len(new)}." if new else "There is nothing new to research.")
-    client = genai.Client(http_options={"retry_options": {"attempts": 1}})
-    for name, country in new:
-        print(f"\n{name} ({country})")
-        try:
-            row = research(client, name, country, find_news(contacts, name, country))
-        except Exception as error:  # do not stop: the next run will try this one again
-            print(f"  Skipped: {explain(error)}. Run this again later.")
-            continue
-        draft = [old for old in draft if (old["name"], old["country"]) != (name, country)]
-        draft.append({**row, "name": name, "country": country,
-                      "checked_on": "CHECK AGAIN" if again else "TO CHECK"})
-        write_csv(DRAFT, draft)
-        print("  Done: now a person must check it.")
+    organisations = [tuple(again)] if again else pending()
+    for organisation in organisations:
+        describe(organisation)
+    print(f"\nDone: {len(organisations)} organisations.")
 
 
 if __name__ == "__main__":

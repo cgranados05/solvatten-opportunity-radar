@@ -1,5 +1,4 @@
 """Step 1: collect recent water reports from ReliefWeb and save them to data/reports.json."""
-import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -11,6 +10,7 @@ import feedparser
 import requests
 
 from errors import explain
+from files import read_json, write_json
 
 DAYS = 14          # how far back we look
 MAX_CHARS = 4000   # how much text we keep from each report
@@ -57,7 +57,9 @@ def collect_country(country, since):
 
 def main():
     since = datetime.now(timezone.utc) - timedelta(days=DAYS)
-    reports = {}  # the link is the key, so each report is kept only once
+    # The link is the key, so each report is kept only once. We keep the recent ones that we had.
+    reports = {report["link"]: report for report in read_json(OUTPUT)
+               if report["date"] >= since.date().isoformat()}
     failed = []
     for country in COUNTRIES:
         try:
@@ -68,18 +70,15 @@ def main():
             continue
         print(f"{country}: {len(found)} reports")
         for report in found:
-            if report["link"] in reports:
-                reports[report["link"]]["found_in"].append(country)
-            else:
-                reports[report["link"]] = report
+            known = reports.setdefault(report["link"], report)
+            if country not in known["found_in"]:
+                known["found_in"].append(country)
+        write_json(OUTPUT, list(reports.values()))   # step 2 can already use these
         time.sleep(0.5)  # be polite with the website
 
     if len(failed) == len(COUNTRIES):
         raise SystemExit("No country could be read. Check your internet connection.")
 
-    OUTPUT.parent.mkdir(exist_ok=True)
-    OUTPUT.write_text(
-        json.dumps(list(reports.values()), ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nDone: {len(reports)} different reports.")
 
 

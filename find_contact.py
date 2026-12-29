@@ -71,6 +71,6 @@ def find_contact(name, country, website):
 
 
 if __name__ == "__main__":
-    from research_agent import CHECKED, read_csv
-    for row in read_csv(CHECKED):
+    from research_agent import read_described
+    for row in read_described().values():
         print(row["name"], "-", row["country"], find_contact(row["name"], row["country"], row["website"]))

@@ -13,6 +13,7 @@ REASONS = {
     "\\b404\\b": "not found",
     "\\b403\\b": "access denied",
     "connection|resolve": "no connection",
+    "permission": "a file is open in another program: close it",
 }
 
 

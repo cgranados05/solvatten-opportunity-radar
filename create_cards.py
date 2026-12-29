@@ -21,8 +21,9 @@ from pypdf import PdfReader
 
 from analyze import PROFILE
 from errors import explain
+from files import read_json
 from find_contact import find_contact
-from research_agent import ANALYSIS, CHECKED, HEADERS, REPORTS, read_csv
+from research_agent import HEADERS, REPORTS, read_contacts, read_described, read_wanted, ready
 
 # One model per attempt: the fast one twice, then the best one (only 20 free requests a day).
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-helium"]
@@ -30,7 +31,6 @@ WAIT = 20              # seconds to wait when Gemini is busy
 CARDS = Path("cards")
 TEMPLATE = Path("card_template.html")   # the design of the card
 ABOUT = Path("about_solvatten.md")      # who Solvatten is: fixed text for every first email
-MAX_CARDS = 5          # new cards in each run: the best scores first
 MAX_CHARS = 80000      # how much text of each report we send to Gemini
 MAX_WORDS = 90         # what the AI writes in the email: longer texts get a warning
 COUNTRIES = {           # the language of each country. Not here: English
@@ -61,6 +61,7 @@ CHECKS = {   # what a person must check in every card
     "language": "The language of the email is right for this contact.",
     "talking": "Nobody at Solvatten is already talking to them.",
     "address": "The address in \"To\" is the right one for this email.",
+    "organisation": "The description of the organisation is right. If not, correct it in step 3.",
 }
 AI_CAN_FIX = ["facts", "water", "language"]   # only a person can check the others
 LANGUAGE_NAMES = {      # to change the language, the person names it in the comment
@@ -234,6 +235,9 @@ def write_card(news, organisation, draft, email, problems, read, model, saved):
             "contact_email": contact["email"], "contact_page": contact["page"],
             "contact_note": "Found on their website:" if contact["email"] else
             "Their website does not show an address to programs. Open this page and copy it:",
+            "description": "Written by the AI: compare it with their website"
+            if organisation["checked_on"] == "TO CHECK" else
+            f"Checked by a person on {organisation['checked_on']}",
             "file": saved["file"], "reviews": " / ".join(saved["reviews"]) or "none yet"}
     data = {name: escape(str(value)) for name, value in data.items()}
     rows = [("warning", "warnings", f"WARNING: {problem}") for problem in problems]
@@ -258,7 +262,7 @@ def make_card(path, news, organisation, saved=None, review=""):
                  "contact": find_contact(*key, organisation["website"])}
         print(f"  Looked for a general address: {saved['contact']['email'] or 'not found'}.")
     language = saved["language"]
-    summaries = {r["link"]: r["text"] for r in json.loads(REPORTS.read_text(encoding="utf-8"))}
+    summaries = {r["link"]: r["text"] for r in read_json(REPORTS)}
     report, read = read_report(news, summaries.get(news["link"], news["evidence"]))
     print(f"  Read the report: {read}.")
     model, draft = ask_gemini(profile, organisation, news, report, language, review)
@@ -279,7 +283,31 @@ def make_card(path, news, organisation, saved=None, review=""):
     return True
 
 
-def fix_card(name, checks, comment, contacts, checked):
+def card_path(organisation):
+    """The file of the card of an organisation."""
+    name, country = organisation
+    return CARDS / (re.sub(r"[^a-z0-9]+", "-", f"{country} {name}".lower()) + ".html")
+
+
+def pending():
+    """The organisations with a good description and without a card. The best scores first."""
+    described = read_described()
+    return [organisation for organisation in read_wanted() if organisation in described
+            and ready(described[organisation]) and not card_path(organisation).exists()]
+
+
+def create(organisation):
+    """Write the card of one organisation. Return False if Gemini is not answering."""
+    news = next((r for r in read_contacts()   # the report with the best score
+                 if (r["organisation"], r["country"]) == organisation), None)
+    if not news:
+        return True   # a person has removed its reports
+    print(f"\n{organisation[0]} ({organisation[1]})")
+    CARDS.mkdir(exist_ok=True)
+    return make_card(card_path(organisation), news, read_described()[organisation])
+
+
+def fix_card(name, checks, comment):
     """Send the card back to the AI with the boxes that a person did not tick."""
     path = CARDS / f"{Path(name).stem}.html"
     if not path.exists():
@@ -289,7 +317,7 @@ def fix_card(name, checks, comment, contacts, checked):
     if not data:
         raise SystemExit("This card is from an old version. Delete it and create it again.")
     saved = json.loads(data[1])
-    news = next((r for r in contacts if r["link"] == saved["link"]), None)
+    news = next((r for r in read_contacts() if r["link"] == saved["link"]), None)
     if not news:
         raise SystemExit("The report of this card was removed in step 2. Put it back first.")
     if "language" in checks:
@@ -310,7 +338,8 @@ def fix_card(name, checks, comment, contacts, checked):
     before = saved["draft"]
     saved["reviews"].append(comment or " ".join(wrong))
     print(f"Correcting the card of {news['organisation']} ({news['country']})")
-    if make_card(path, news, checked[news["organisation"], news["country"]], saved, review):
+    organisation = read_described()[news["organisation"], news["country"]]
+    if make_card(path, news, organisation, saved, review):
         after = json.loads(re.search(r'(?s)id="saved">(.*?)</script>',
                                      path.read_text(encoding="utf-8"))[1])["draft"]
         changed = [field for field in after if after[field] != before.get(field)]
@@ -324,29 +353,12 @@ def main():
     options.add_argument("--comment", default="", help="what is wrong, in your own words")
     options = options.parse_args()
 
-    contacts = [r for r in json.loads(ANALYSIS.read_text(encoding="utf-8"))
-                if r["action"] == "contact"]  # the best scores are first
-    checked = {(o["name"], o["country"]): o for o in read_csv(CHECKED)
-               if o["checked_on"] != "TO CHECK"}
     if options.fix:
-        return fix_card(options.fix, options.checks.split(), options.comment, contacts, checked)
-
-    CARDS.mkdir(exist_ok=True)
-    seen, created = set(), 0
-    for news in contacts:
-        key = (news["organisation"], news["country"])
-        if key in seen or created == MAX_CARDS:
-            continue  # one card per organisation and country
-        seen.add(key)
-        path = CARDS / (re.sub(r"[^a-z0-9]+", "-", f"{key[1]} {key[0]}".lower()) + ".html")
-        print(f"\n{key[0]} ({key[1]})")
-        if path.exists():
-            print("  It already has a card.")
-        elif key not in checked:
-            print("  Not checked by a person yet.")
-        elif make_card(path, news, checked[key]):
-            created += 1
-    print(f"\nDone: {created} new cards.")
+        return fix_card(options.fix, options.checks.split(), options.comment)
+    organisations = pending()
+    for organisation in organisations:
+        create(organisation)
+    print(f"\nDone: {len(organisations)} organisations.")
 
 
 if __name__ == "__main__":

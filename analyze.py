@@ -8,6 +8,7 @@ from google import genai
 from pydantic import BaseModel, Field
 
 from errors import explain
+from files import lock, read_json, write_json
 
 # One model per attempt: the best one twice, then a faster one twice as a backup.
 MODELS = ["gemini-helium", "gemini-helium", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]
@@ -106,32 +107,37 @@ def check(analysis, report):
     return result
 
 
-def main():
-    profile = PROFILE.read_text(encoding="utf-8")
-    reports = json.loads(REPORTS.read_text(encoding="utf-8"))
-    results = json.loads(OUTPUT.read_text(encoding="utf-8")) if OUTPUT.exists() else []
-    done = {result["link"] for result in results}
-    pending = [report for report in reports if report["link"] not in done]
-    print(f"{len(reports)} reports, {len(pending)} new.")
+def pending():
+    """The reports without a score."""
+    done = {result["link"] for result in read_json(OUTPUT)}
+    return [report for report in read_json(REPORTS) if report["link"] not in done]
 
+
+def score(batch):
+    """Score one group of reports and save it. Return False if Gemini is not answering."""
+    print(f"Reading {len(batch)} new reports.")
     # The key comes from GEMINI_API_KEY. We turn off hidden retries: ask_gemini does its own.
     client = genai.Client(http_options={"retry_options": {"attempts": 1}})
-    for start in range(0, len(pending), BATCH_SIZE):
-        batch = pending[start:start + BATCH_SIZE]
-        print(f"Reading new reports {start + 1} to {start + len(batch)}.")
-        model, analyses = ask_gemini(client, profile, batch)
-        if not analyses:
-            print("Gemini is not answering. Run this again later: finished work is saved.")
-            break
-        by_id = {analysis.id: analysis for analysis in analyses}
-        results += [{**check(by_id[i], report), "model": model}
-                    for i, report in enumerate(batch) if i in by_id]
-        results.sort(key=lambda result: result["score"], reverse=True)
-        OUTPUT.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    model, analyses = ask_gemini(client, PROFILE.read_text(encoding="utf-8"), batch)
+    if not analyses:
+        print("  Gemini is not answering. Finished work is saved.")
+        return False
+    by_id = {analysis.id: analysis for analysis in analyses}
+    new = [{**check(by_id[i], report), "model": model}
+           for i, report in enumerate(batch) if i in by_id]
+    with lock:   # a person can remove a report at the same time
+        results = sorted(read_json(OUTPUT) + new, key=lambda result: result["score"], reverse=True)
+        write_json(OUTPUT, results)
+    print(f"  {sum(result['action'] == 'contact' for result in new)} with an organisation to contact.")
+    return True
 
-    missing = len({report["link"] for report in reports} - {r["link"] for r in results})
-    contacts = sum(result["action"] == "contact" for result in results)
-    print(f"\nDone: {len(results)} reports scored, {contacts} to contact, {missing} not scored yet.")
+
+def main():
+    reports = pending()
+    for start in range(0, len(reports), BATCH_SIZE):
+        if not score(reports[start:start + BATCH_SIZE]):
+            break
+    print(f"\nDone: {len(pending())} reports not scored yet.")
 
 
 if __name__ == "__main__":

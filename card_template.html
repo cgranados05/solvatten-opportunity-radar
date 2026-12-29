@@ -30,6 +30,7 @@
   ul { margin: 0; padding: 12px 24px; list-style: none; border: 2px solid var(--yellow); border-radius: var(--radius); }
   li { margin: 10px 0; }
   label { display: flex; gap: 12px; }
+  .all { margin: 0 0 12px 26px; }
   input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--green); }
   [hidden] { display: none !important; }
   .warning { padding: 10px 14px; background: #fde4df; border-radius: 10px; font-weight: 700; }
@@ -88,7 +89,7 @@
     <dt>Relationship</dt><dd>$relationship</dd>
     <dt>Who to ask for</dt><dd>$contact_role (idea of the AI)</dd>
     <dt>Contact page</dt><dd><a href="$contact_page" target="_blank" rel="noopener">$contact_page</a></dd>
-    <dt>Checked on</dt><dd>$checked_on, by a person</dd>
+    <dt>Description</dt><dd>$description</dd>
   </dl>
 
   <h2>Ideas suggested by the AI</h2>
@@ -99,6 +100,7 @@
   </dl>
 
   <h2>Check before sending</h2>
+  <label class="all"><input type="checkbox" id="all" autocomplete="off"> <b>Tick all the checks</b></label>
   <ul id="checks">
 $checks
   </ul>
@@ -146,6 +148,7 @@ $checks
   // The email buttons work only when a person has ticked every check and there is an address.
   function update() {
     const checked = boxes.every(box => box.checked);
+    get("all").checked = checked;
     const address = get("to").value.includes("@");
     get("gmail").disabled = !(checked && address);
     get("copy").disabled = !checked;
@@ -188,7 +191,7 @@ $checks
       let job;
       do {
         await new Promise(resolve => setTimeout(resolve, 1000));
-        job = (await (await fetch("/state")).json()).job;
+        job = (await (await fetch("/state")).json()).jobs.cards;
       } while (job.running);
       if (job.log.includes("Changed:")) return location.reload();
       throw job.log.trim().split("\n").at(-1);
@@ -213,6 +216,10 @@ $checks
     copy(command);
   });
   boxes.forEach(box => box.addEventListener("change", update));
+  get("all").addEventListener("change", () => {
+    boxes.forEach(box => box.checked = get("all").checked);
+    update();
+  });
   get("to").addEventListener("input", update);
   email.addEventListener("input", fit);
   update();

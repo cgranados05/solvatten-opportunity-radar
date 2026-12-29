@@ -1,16 +1,16 @@
-"""The app: a page on this computer that runs the four programs, without opening the code.
+"""The app: a page on this computer that runs the four steps, without opening the code.
 
 Start it with a double click on start_app.bat. Only this computer can open the page.
-The app does not decide anything: a person checks every step before the next one."""
+The app never sends anything: a person checks every card before using its email."""
+import csv
+import io
 import json
 import os
 import re
-import subprocess
 import sys
 import threading
 import webbrowser
 from datetime import date, datetime
-from html import unescape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -18,20 +18,21 @@ from google import genai
 
 os.chdir(Path(__file__).parent)   # the programs look for their files in this folder
 
-from create_cards import CARDS, CHECKS
+import files
+import pipeline
+from create_cards import CARDS, CHECKS, card_path, create, fix_card
 from errors import explain
-from research_agent import ANALYSIS, CHECKED, COLUMNS, DRAFT, REPORTS, read_csv, write_csv
+from files import read_csv, read_json, write_csv, write_json
+from research_agent import (ANALYSIS, CHECKED, COLUMNS, DRAFT, REPORTS, describe, name_of,
+                            read_contacts, read_described, read_wanted, ready)
 
 PORT = 8020
 ADDRESS = f"http://127.0.0.1:{PORT}"
 # The key stays out of the project folder: nobody can share it by mistake.
 KEY_FILE = Path.home() / ".opportunity_radar_key"
-PROGRAMS = {"collect": "collect.py", "analyse": "analyze.py",
-            "research": "research_agent.py", "cards": "create_cards.py"}
 FILES = {"collect": REPORTS, "analyse": ANALYSIS, "research": DRAFT, "cards": CARDS}
 
-job = {"step": "", "running": False, "ok": True, "log": ""}   # the program that is working now
-lock = threading.Lock()                                       # only one program at a time
+turn = threading.Lock()   # one change at a time
 
 
 # --- The Gemini key ---
@@ -53,102 +54,108 @@ def save_key(data):
     except Exception as error:
         return f"The key could not be checked: {explain(error)}."
     KEY_FILE.write_text(new_key, encoding="utf-8")
-    os.environ["GEMINI_API_KEY"] = new_key   # the four programs read it from here
+    os.environ["GEMINI_API_KEY"] = new_key   # the four steps read it from here
     return ""
 
 
-# --- Run the programs ---
+# --- Read the results ---
 
-def start(step, *options):
-    """Start one program, if no other is working. Return True if it has started."""
-    program = PROGRAMS[step]   # an unknown step stops here
-    with lock:
-        if job["running"]:
-            return False
-        job.update(step=step, running=True, ok=True, log="")
-    threading.Thread(target=run, args=(program, *options), daemon=True).start()
-    return True
-
-
-def run(program, *options):
-    """Run a program and keep everything it prints, to show it on the page."""
-    try:
-        process = subprocess.Popen([sys.executable, "-u", "-X", "utf8", program, *options],
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   encoding="utf-8", errors="replace")
-        for line in process.stdout:
-            job["log"] += line
-        job["ok"] = process.wait() == 0
-    except OSError as error:
-        job.update(ok=False, log=str(error))
-    job["running"] = False
-
-
-# --- Read and save the results ---
-
-def key(row):
-    return row["name"], row["country"]
-
-
-def read_checked():
-    return [row for row in read_csv(CHECKED) if row["checked_on"] != "TO CHECK"]
-
-
-def read_drafts():
-    """The descriptions of the agent that wait for a person."""
-    known = {key(row) for row in read_checked()}
-    return [row for row in read_csv(DRAFT)
-            if row["checked_on"] == "CHECK AGAIN" or key(row) not in known]
-
-
-def read_json(path):
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+def read_organisations():
+    """The organisations of step 3, with a mark if they need a person."""
+    drafts = {name_of(row): row for row in read_csv(DRAFT)}
+    described = read_described()
+    organisations = []
+    for organisation in read_wanted():
+        row = described.get(organisation)
+        again = organisation in drafts and drafts[organisation]["checked_on"] == "CHECK AGAIN"
+        if row:
+            row = drafts[organisation] if again else row
+            organisations.append({**row, "needs_person": again or not ready(row)})
+    return organisations
 
 
 def read_cards():
-    """Return the basic data of every card."""
+    """The basic data of the cards. If a person removes an organisation, its card is not shown."""
     cards = []
-    for path in sorted(CARDS.glob("*.html")):
-        page = path.read_text(encoding="utf-8")
+    for organisation in read_wanted():
+        path = card_path(organisation)
+        page = path.read_text(encoding="utf-8") if path.exists() else ""
         saved = re.search(r'(?s)<script type="application/json" id="saved">(.*?)</script>', page)
         if saved:   # cards of old versions do not have it
             saved = json.loads(saved[1])
-            title = re.search(r"<title>(.*?)</title>", page)[1]
-            cards.append({"file": path.name, "title": unescape(title), "subject": saved["draft"]["email_subject"],
-                          "language": saved["language"], "to": saved["contact"]["email"],
+            cards.append({"file": path.name, "name": organisation[0], "country": organisation[1],
+                          "subject": saved["draft"]["email_subject"], "language": saved["language"],
+                          "to": saved["contact"]["email"], "contact_page": saved["contact"]["page"],
                           "warnings": len(saved["problems"])})
     return cards
 
 
 def read_state():
-    """Everything the page needs to show. While a program works, its files can be incomplete."""
-    state = {"job": job, "has_key": bool(os.environ.get("GEMINI_API_KEY")),
-             "can_change_key": KEY_FILE.exists()}
-    if not job["running"]:
-        reports = read_json(ANALYSIS)
-        wanted = {(r["organisation"], r["country"]) for r in reports if r["action"] == "contact"}
-        state["results"] = {
+    """Everything the page needs to show."""
+    working = pipeline.is_working()   # look at this first: the page asks again while it is true
+    return {
+        "working": working, "jobs": pipeline.jobs, "groups": pipeline.GROUPS,
+        "has_key": bool(os.environ.get("GEMINI_API_KEY")), "can_change_key": KEY_FILE.exists(),
+        "wanted": len(read_wanted()),
+        "results": {
             "collect": [{name: report[name] for name in ("title", "link", "date", "source", "found_in")}
                         for report in read_json(REPORTS)],
-            "analyse": reports, "checked": read_checked(), "cards": read_cards(),
-            "research": [row for row in read_drafts() if key(row) in wanted]}
-        state["last_run"] = {step: f"{datetime.fromtimestamp(path.stat().st_mtime):%d %b, %H:%M}"
-                             for step, path in FILES.items() if path.exists()}
-        state["last_run"].setdefault("research", "")   # it can have nothing new to research
-    return state
+            "analyse": read_json(ANALYSIS), "research": read_organisations(), "cards": read_cards()},
+        "last_run": {step: f"{datetime.fromtimestamp(path.stat().st_mtime):%d %b, %H:%M}"
+                     for step, path in FILES.items() if path.exists()}}
 
+
+# --- The CSV to download ---
+
+def list_separator():
+    """Excel only opens the file well with the separator of this Windows: a comma or a semicolon."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as settings:
+            return winreg.QueryValueEx(settings, "sList")[0][:1] or ","
+    except (ImportError, OSError):
+        return ","
+
+
+def make_csv():
+    """One line for every organisation: who they are, how to contact them and why."""
+    cards = {name_of(card): card for card in read_cards()}
+    reports = {}
+    for report in read_contacts():   # the best score is first
+        reports.setdefault((report["organisation"], report["country"]), report)
+    described = read_described()
+    lines = [["Organisation", "Country", "Contact email", "Contact page", "Type", "What they do",
+              "Where they work", "Website", "Proof", "Checked by a person", "Score", "Why", "Report",
+              "Report link"]]
+    for organisation, report in reports.items():
+        if organisation in described:
+            row, card = described[organisation], cards.get(organisation, {})
+            checked = "no" if row["checked_on"] == "TO CHECK" else row["checked_on"]
+            lines.append([*organisation, card.get("to", ""), card.get("contact_page", ""), row["type"],
+                          row["what_they_do"], row["where_they_work"], row["website"], row["proof"],
+                          checked, str(report["score"]), report["reason"], report["title"], report["link"]])
+    file = io.StringIO(newline="")
+    # Excel can read a text that starts with these symbols as a formula: the quote stops it.
+    csv.writer(file, delimiter=list_separator()).writerows(
+        [f"'{text}" if text.startswith(("=", "+", "-", "@")) else text for text in line]
+        for line in lines)
+    return "\ufeff" + file.getvalue()   # the first symbol tells Excel that there are accents
+
+
+# --- What a person can change ---
 
 def review(data):
     """Remove a report that a person does not agree with, or put it back. Return the problem.
 
     The next steps only use the reports with the action "contact"."""
     before, after = ("contact", "removed") if data["remove"] else ("removed", "contact")
-    reports = read_json(ANALYSIS)
-    for report in reports:
-        if (report["link"], report["action"]) == (data["link"], before):
-            report["action"] = after
-            ANALYSIS.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
-            return ""
+    with files.lock:   # step 2 can be saving new reports
+        reports = read_json(ANALYSIS)
+        for report in reports:
+            if (report["link"], report["action"]) == (data["link"], before):
+                report["action"] = after
+                write_json(ANALYSIS, reports)
+                return ""
     return "This report has changed. Press F5 to see the last version."
 
 
@@ -156,17 +163,19 @@ def close_draft(row):
     """The person has decided: this description does not wait any more."""
     drafts = read_csv(DRAFT)
     for draft in drafts:
-        if key(draft) == key(row):
+        if name_of(draft) == name_of(row):
             draft["checked_on"] = "TO CHECK"
-    write_csv(DRAFT, drafts)
+    write_csv(DRAFT, COLUMNS, drafts)
     return ""
 
 
-def approve(row):
-    """Save one organisation, corrected by a person, in organisations.csv. Return the problem."""
-    if key(row) not in {key(draft) for draft in read_drafts()}:
-        return "This organisation is not waiting for a check."
-    row = {column: " ".join(str(row.get(column, "")).split()) for column in COLUMNS}
+def approve(data):
+    """Save the description of an organisation, corrected by a person. Return the problem."""
+    organisation = name_of(data)
+    old = read_described().get(organisation)
+    if not old or organisation not in read_wanted():
+        return "This organisation is not in the list."
+    row = {column: " ".join(str(data.get(column, "")).split()) for column in COLUMNS}
     row["checked_on"] = date.today().isoformat()
     for column, text in row.items():
         if not text or text.startswith("NOT "):
@@ -174,19 +183,36 @@ def approve(row):
     if not re.match(r"https?://", row["website"]):
         return "The website must start with https://"
     # The new description takes the place of the old one, if there is one.
-    write_csv(CHECKED, [old for old in read_csv(CHECKED) if key(old) != key(row)] + [row])
-    return close_draft(row)
+    others = [other for other in read_csv(CHECKED) if name_of(other) != organisation]
+    write_csv(CHECKED, COLUMNS, [*others, row])
+    close_draft(row)
+    update_card(organisation, old, row)
+    return ""
+
+
+def update_card(organisation, old, new):
+    """The card must use the new description. A new website also needs a new contact."""
+    path = card_path(organisation)
+    if new["website"] != old["website"]:
+        path.unlink(missing_ok=True)
+    if not path.exists():
+        pipeline.start("cards", create, organisation)
+    elif any(new[column] != old[column] for column in ("type", "what_they_do", "where_they_work")):
+        pipeline.start("cards", fix_card, path.stem, [], "The description of the organisation has "
+                       "changed: use the new one.")
 
 
 # --- The web page ---
 
 class Page(BaseHTTPRequestHandler):
-    def reply(self, content, kind="application/json", status=200):
+    def reply(self, content, kind="application/json", status=200, download=""):
         body = (json.dumps(content) if kind == "application/json" else content).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{download}"')
         self.end_headers()
         self.wfile.write(body)
 
@@ -204,6 +230,8 @@ class Page(BaseHTTPRequestHandler):
             self.reply(Path("app.html").read_text(encoding="utf-8"), "text/html")
         elif path == "/state":
             self.reply(read_state())
+        elif path == "/download":
+            self.reply(make_csv(), "text/csv", download=f"opportunity_radar_{date.today()}.csv")
         elif card and (CARDS / card[1]).exists():
             self.reply((CARDS / card[1]).read_text(encoding="utf-8"), "text/html")
         else:
@@ -223,21 +251,24 @@ class Page(BaseHTTPRequestHandler):
 
     def act(self, data):
         """Do what the page asks. Return the problem, or an empty text."""
-        busy = "Another step is working. Wait until it ends."
-        if self.path == "/run":
-            return "" if start(data["step"]) else busy
-        changes = {"/review": review, "/approve": approve, "/keep": close_draft,
-                   "/key": save_key}
-        if self.path in changes:
-            with lock:   # one change at a time, and never while a program works
-                return busy if job["running"] else changes[self.path](data)
-        if self.path == "/again" and key(data) in {key(row) for row in read_checked()}:
-            return "" if start("research", "--again", *key(data)) else busy
-        if self.path == "/fix" and re.fullmatch(r"[a-z0-9-]+", data["card"]):
-            checks = " ".join(c for c in data["checks"] if c == "warnings" or c in CHECKS)
-            started = start("cards", "--fix", data["card"], f"--checks={checks}",
-                            f"--comment={data['comment']}")
-            return "" if started else busy
+        with turn:
+            if self.path == "/review":   # also while the steps work: the next ones skip it
+                return review(data)
+            if pipeline.is_working():
+                return "The app is working. Wait until it ends."
+            if self.path == "/run":
+                pipeline.start_all()
+                return ""
+            changes = {"/approve": approve, "/keep": close_draft, "/key": save_key}
+            if self.path in changes:
+                return changes[self.path](data)
+            if self.path == "/again" and name_of(data) in read_described():
+                pipeline.start("research", describe, name_of(data))
+                return ""
+            if self.path == "/fix" and re.fullmatch(r"[a-z0-9-]+", data["card"]):
+                checks = [check for check in data["checks"] if check == "warnings" or check in CHECKS]
+                pipeline.start("cards", fix_card, data["card"], checks, str(data["comment"]))
+                return ""
         return "The app did not understand this."
 
     def log_message(self, *args):
@@ -250,6 +281,7 @@ class Server(ThreadingHTTPServer):
 
 def main():
     load_key()
+    sys.stdout = pipeline.Output()
     try:
         server = Server(("127.0.0.1", PORT), Page)
     except OSError:
